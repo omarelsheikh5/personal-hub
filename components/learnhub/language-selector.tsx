@@ -67,7 +67,7 @@ export function LanguageSelector({
   const handleSelectChange = (next: string) => {
     if (next === CUSTOM_SENTINEL) {
       setIsCustomOpen(true);
-      if (mode === "immediate" && customDraft.trim().length >= 2) {
+      if (mode === "immediate") {
         onChange(customDraft.trim());
       }
       return;

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireOwnerSession } from "@/lib/auth";
+import { isGeminiConfigured } from "@/lib/env";
 import { buildLectureTutorSystemInstruction } from "@/lib/extractors";
 import {
   GEMINI_FLASH_MODEL,
@@ -17,6 +18,16 @@ export async function POST(request: Request): Promise<Response> {
   const auth = await requireOwnerSession();
   if (!auth.ok) {
     return auth.response;
+  }
+
+  if (!isGeminiConfigured()) {
+    return NextResponse.json(
+      {
+        error:
+          "GEMINI_API_KEY is not configured. Add it to your environment variables to use LearnHub AI chat.",
+      },
+      { status: 503 }
+    );
   }
 
   let body: unknown;

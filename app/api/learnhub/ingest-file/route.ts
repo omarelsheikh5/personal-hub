@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireOwnerSession } from "@/lib/auth";
+import { isGeminiConfigured } from "@/lib/env";
 import {
   extractDocumentContent,
   generateStudyArtifacts,
@@ -31,10 +32,26 @@ export async function POST(request: Request): Promise<NextResponse> {
     return auth.response;
   }
 
+  const cleanupUploadedFile = async (path: string): Promise<void> => {
+    await auth.supabase.storage
+      .from(STUDY_MATERIALS_BUCKET)
+      .remove([path])
+      .catch(() => undefined);
+  };
+
   let body: unknown;
   try {
     body = await request.json();
   } catch {
+    if (!isGeminiConfigured()) {
+      return NextResponse.json(
+        {
+          error:
+            "GEMINI_API_KEY is not configured. Add it to your environment variables to process study materials.",
+        },
+        { status: 503 }
+      );
+    }
     return NextResponse.json(
       { error: "Invalid JSON request body." },
       { status: 400 }
@@ -43,16 +60,39 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   const parsed = learnhubIngestFileSchema.safeParse(body);
   if (!parsed.success) {
+    if (!isGeminiConfigured()) {
+      return NextResponse.json(
+        {
+          error:
+            "GEMINI_API_KEY is not configured. Add it to your environment variables to process study materials.",
+        },
+        { status: 503 }
+      );
+    }
     const firstIssue = parsed.error.issues[0]?.message ?? "Invalid file ingest request.";
     return NextResponse.json({ error: firstIssue }, { status: 400 });
   }
 
   const { filePath, sourceType, title, preferredLanguage } = parsed.data;
 
-  if (
-    !SAFE_UPLOAD_PATH_REGEX.test(filePath) ||
-    !filePath.toLowerCase().endsWith(`.${sourceType}`)
-  ) {
+  const isSafePath =
+    SAFE_UPLOAD_PATH_REGEX.test(filePath) &&
+    filePath.toLowerCase().endsWith(`.${sourceType}`);
+
+  if (!isGeminiConfigured()) {
+    if (isSafePath) {
+      await cleanupUploadedFile(filePath);
+    }
+    return NextResponse.json(
+      {
+        error:
+          "GEMINI_API_KEY is not configured. Add it to your environment variables to process study materials.",
+      },
+      { status: 503 }
+    );
+  }
+
+  if (!isSafePath) {
     return NextResponse.json(
       { error: "Invalid storage file path for the specified document type." },
       { status: 400 }
@@ -77,7 +117,7 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   const arrayBuffer = await downloadedBlob.arrayBuffer();
   if (arrayBuffer.byteLength === 0) {
-    await auth.supabase.storage.from(STUDY_MATERIALS_BUCKET).remove([filePath]);
+    await cleanupUploadedFile(filePath);
     return NextResponse.json(
       { error: "The uploaded file is empty." },
       { status: 400 }
@@ -85,7 +125,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   if (arrayBuffer.byteLength > MAX_STUDY_FILE_SIZE_BYTES) {
-    await auth.supabase.storage.from(STUDY_MATERIALS_BUCKET).remove([filePath]);
+    await cleanupUploadedFile(filePath);
     return NextResponse.json(
       { error: "File exceeds the maximum 25MB size limit." },
       { status: 413 }
@@ -99,11 +139,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     const extraction = await extractDocumentContent(buffer, sourceType);
     extractedText = extraction.text;
   } catch (error) {
-    // Best-effort cleanup so unreadable uploads do not consume storage quota.
-    await auth.supabase.storage
-      .from(STUDY_MATERIALS_BUCKET)
-      .remove([filePath])
-      .catch(() => undefined);
+    await cleanupUploadedFile(filePath);
 
     return NextResponse.json(
       {
@@ -135,6 +171,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     summaryMarkdown = artifacts.summaryMarkdown;
     generatedFlashcards = artifacts.flashcards;
   } catch (error) {
+    await cleanupUploadedFile(filePath);
     return NextResponse.json(
       {
         error:
@@ -161,6 +198,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     .single();
 
   if (sessionError || !sessionRow) {
+    await cleanupUploadedFile(filePath);
     return NextResponse.json(
       {
         error:
@@ -186,8 +224,9 @@ export async function POST(request: Request): Promise<NextResponse> {
     .select("*");
 
   if (flashcardsError || !insertedFlashcards) {
-    // Roll back orphan session if flashcards failed to persist.
+    // Roll back orphan session and storage object if flashcards failed to persist.
     await auth.supabase.from("study_sessions").delete().eq("id", sessionRow.id);
+    await cleanupUploadedFile(filePath);
     return NextResponse.json(
       {
         error:

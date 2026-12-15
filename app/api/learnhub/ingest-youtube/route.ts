@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireOwnerSession } from "@/lib/auth";
+import { isGeminiConfigured } from "@/lib/env";
 import {
   extractYoutubeContent,
   generateStudyArtifacts,
@@ -17,6 +18,16 @@ export async function POST(request: Request): Promise<NextResponse> {
   const auth = await requireOwnerSession();
   if (!auth.ok) {
     return auth.response;
+  }
+
+  if (!isGeminiConfigured()) {
+    return NextResponse.json(
+      {
+        error:
+          "GEMINI_API_KEY is not configured. Add it to your environment variables to ingest YouTube lectures.",
+      },
+      { status: 503 }
+    );
   }
 
   let body: unknown;

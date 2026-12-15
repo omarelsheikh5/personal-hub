@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireOwnerSession } from "@/lib/auth";
+import { isGeminiConfigured } from "@/lib/env";
 import { generateMoreFlashcards } from "@/lib/extractors";
 import { learnhubMoreFlashcardsRequestSchema } from "@/lib/validations/learnhub";
 import type { StudyFlashcardInsert } from "@/types/database";
@@ -11,6 +12,16 @@ export async function POST(request: Request): Promise<NextResponse> {
   const auth = await requireOwnerSession();
   if (!auth.ok) {
     return auth.response;
+  }
+
+  if (!isGeminiConfigured()) {
+    return NextResponse.json(
+      {
+        error:
+          "GEMINI_API_KEY is not configured. Add it to your environment variables to generate additional flashcards.",
+      },
+      { status: 503 }
+    );
   }
 
   let body: unknown;
