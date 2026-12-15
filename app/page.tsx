@@ -1,42 +1,82 @@
-import Link from "next/link";
-import { ArrowRight, Lock, Sparkles } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { ThemeToggle } from "@/components/theme-toggle";
+import type { Metadata } from "next";
+import { getOwnerSession } from "@/lib/auth";
+import { isSupabaseConfigured } from "@/lib/env";
+import { createClient } from "@/lib/supabase/server";
+import type { AchievementRow, ProfileRow } from "@/types/database";
+import { PublicPortfolioView } from "@/components/portfolio/public-portfolio-view";
 
-export default function HomePage() {
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Portfolio & Personal AI Twin — Personal Hub",
+  description:
+    "Self-updated Developer-Scholar portfolio showcasing verified engineering projects, skills, and a live grounded Personal AI Twin.",
+};
+
+async function loadPublicPortfolio(): Promise<{
+  profile: ProfileRow | null;
+  achievements: AchievementRow[];
+  isConfigured: boolean;
+  isOwnerLoggedIn: boolean;
+}> {
+  if (!isSupabaseConfigured()) {
+    return {
+      profile: null,
+      achievements: [],
+      isConfigured: false,
+      isOwnerLoggedIn: false,
+    };
+  }
+
+  try {
+    const supabase = await createClient();
+    const [profileResult, achievementsResult, ownerSession] = await Promise.all(
+      [
+        supabase
+          .from("profile")
+          .select("*")
+          .order("updated_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        supabase
+          .from("achievements")
+          .select("*")
+          .order("sort_order", { ascending: true })
+          .order("achieved_at", { ascending: false }),
+        getOwnerSession().catch(() => null),
+      ]
+    );
+
+    const profile = profileResult.error ? null : (profileResult.data ?? null);
+    const achievements = achievementsResult.error
+      ? []
+      : (achievementsResult.data ?? []);
+
+    return {
+      profile,
+      achievements,
+      isConfigured: true,
+      isOwnerLoggedIn: Boolean(ownerSession),
+    };
+  } catch {
+    return {
+      profile: null,
+      achievements: [],
+      isConfigured: false,
+      isOwnerLoggedIn: false,
+    };
+  }
+}
+
+export default async function HomePage() {
+  const data = await loadPublicPortfolio();
+
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-background px-6 py-20">
-      <div className="fixed right-6 top-6">
-        <ThemeToggle />
-      </div>
-      <div className="w-full max-w-xl rounded-2xl border border-border bg-card p-8 text-center shadow-xl">
-        <div className="mx-auto mb-4 inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-400">
-          <Sparkles className="h-3.5 w-3.5" />
-          Personal Educational Hub &amp; AI Portfolio
-        </div>
-        <h1 className="text-3xl font-semibold tracking-tight text-foreground">
-          Developer-Scholar Platform
-        </h1>
-        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-          Public portfolio surface ready for Phase 2 showcase assembly. Sign in
-          as the owner to access Portfolio Manager, Project Architect, and
-          LearnHub.
-        </p>
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-          <Button asChild className="gap-2">
-            <Link href="/dashboard">
-              Open Dashboard
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </Button>
-          <Button asChild variant="outline" className="gap-2">
-            <Link href="/login">
-              <Lock className="h-4 w-4" />
-              Owner Sign In
-            </Link>
-          </Button>
-        </div>
-      </div>
-    </main>
+    <PublicPortfolioView
+      profile={data.profile}
+      achievements={data.achievements}
+      isConfigured={data.isConfigured}
+      isOwnerLoggedIn={data.isOwnerLoggedIn}
+    />
   );
 }
