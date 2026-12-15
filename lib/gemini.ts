@@ -20,7 +20,7 @@ export interface GenerateStructuredJsonOptions<T> {
   model?: GeminiModel;
   systemInstruction?: string;
   prompt: string;
-  schema: z.ZodType<T>;
+  schema: z.ZodType<T, z.ZodTypeDef, unknown>;
   fallbackToFlash?: boolean;
   parts?: Part[];
   temperature?: number;

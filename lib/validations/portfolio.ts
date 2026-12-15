@@ -12,21 +12,17 @@ const optionalSafeUrlSchema = z
     message: "Must be a valid http:// or https:// URL",
   });
 
-export const aiTwinPersonaSchema = z.enum([
-  "first_person",
-  "third_person",
-  "assistant",
-]);
+export const aiTwinPersonaSchema = z.enum(["first_person", "third_person"]);
 
 export const achievementCategorySchema = z.enum([
-  "project",
-  "certification",
-  "award",
-  "publication",
-  "talk",
-  "open_source",
-  "milestone",
-  "other",
+  "Project",
+  "Open Source",
+  "Milestone",
+  "Certification",
+  "Award",
+  "Publication",
+  "Talk",
+  "Other",
 ]);
 
 export const achievementPlatformSchema = z.enum([
@@ -79,7 +75,7 @@ export const profileUpdateSchema = z.object({
 export const achievementCreateSchema = z.object({
   title: z.string().trim().min(2, "Title is required").max(180),
   description: z.string().trim().min(5, "Description is required").max(3000),
-  category: achievementCategorySchema.default("project"),
+  category: achievementCategorySchema.default("Project"),
   platform: achievementPlatformSchema.default("manual"),
   source_url: optionalSafeUrlSchema,
   external_id: z
@@ -113,15 +109,39 @@ export const achievementDeleteSchema = z.object({
   id: z.string().uuid("Invalid achievement ID"),
 });
 
-export const socialPostExtractRequestSchema = z.object({
-  rawText: z
-    .string()
-    .trim()
-    .min(15, "Paste at least 15 characters from your social post or announcement")
-    .max(12000, "Post text is too long"),
-  platformHint: achievementPlatformSchema.optional(),
-  sourceUrl: optionalSafeUrlSchema,
+export const achievementReorderSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        id: z.string().uuid("Invalid achievement ID"),
+        sort_order: z.number().int().min(0).max(100000),
+      })
+    )
+    .min(1, "Provide at least one achievement to reorder")
+    .max(500),
 });
+
+export const socialPostExtractRequestSchema = z
+  .object({
+    sourceUrl: optionalSafeUrlSchema,
+    rawText: z
+      .string()
+      .trim()
+      .max(12000, "Post text is too long")
+      .optional()
+      .nullable()
+      .transform((val) => (val === "" ? null : val ?? null)),
+    platformHint: achievementPlatformSchema.optional(),
+  })
+  .refine(
+    (data) =>
+      Boolean(data.sourceUrl) ||
+      Boolean(data.rawText && data.rawText.trim().length >= 15),
+    {
+      message:
+        "Provide a valid post URL or paste at least 15 characters from your social post.",
+    }
+  );
 
 export const extractedSocialPostSchema = z.object({
   title: z.string().trim().min(2).max(180),
@@ -162,6 +182,9 @@ export const portfolioChatRequestSchema = z.object({
 export type ProfileUpdateInput = z.infer<typeof profileUpdateSchema>;
 export type AchievementCreateInput = z.infer<typeof achievementCreateSchema>;
 export type AchievementUpdateInput = z.infer<typeof achievementUpdateSchema>;
+export type AchievementReorderRequest = z.infer<
+  typeof achievementReorderSchema
+>;
 export type SocialPostExtractRequest = z.infer<
   typeof socialPostExtractRequestSchema
 >;

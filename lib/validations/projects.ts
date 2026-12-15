@@ -16,38 +16,38 @@ export const critiqueVerdictSchema = z.enum([
 
 export const competitorAnalysisSchema = z.object({
   name: z.string().trim().min(1).max(120),
-  url: z.string().trim().max(500).nullable().optional(),
-  strengths: z.array(z.string().trim().min(1).max(300)).min(1).max(8),
+  summary: z.string().trim().min(5).max(600),
   weaknesses: z.array(z.string().trim().min(1).max(300)).min(1).max(8),
-  marketGap: z.string().trim().min(1).max(500),
+  url: z.string().trim().max(500).nullable().optional(),
+  strengths: z.array(z.string().trim().min(1).max(300)).max(8).optional(),
 });
 
 export const projectRequirementsSchema = z.object({
-  functional: z.array(z.string().trim().min(1).max(400)).min(1).max(15),
-  nonFunctional: z.array(z.string().trim().min(1).max(400)).min(1).max(15),
-  targetUsers: z.array(z.string().trim().min(1).max(200)).min(1).max(10),
-  coreFeatures: z.array(z.string().trim().min(1).max(300)).min(1).max(15),
-  successMetrics: z.array(z.string().trim().min(1).max(300)).max(10).optional(),
-});
-
-export const projectTechStackSchema = z.object({
-  frontend: z.array(z.string().trim().min(1).max(100)).default([]),
-  backend: z.array(z.string().trim().min(1).max(100)).default([]),
-  database: z.array(z.string().trim().min(1).max(100)).default([]),
-  aiAndInfra: z.array(z.string().trim().min(1).max(100)).default([]),
+  problem_statement: z.string().trim().min(5).max(1500).optional(),
+  target_audience: z.string().trim().min(3).max(600).optional(),
+  mvp_features: z.array(z.string().trim().min(1).max(400)).min(1).max(15),
+  nice_to_have: z
+    .array(z.string().trim().min(1).max(400))
+    .max(15)
+    .default([]),
+  non_functional: z.array(z.string().trim().min(1).max(400)).min(1).max(15),
 });
 
 export const projectSystemDesignSchema = z.object({
-  architectureOverview: z.string().trim().min(10).max(3000),
-  techStack: projectTechStackSchema,
-  dataModel: z.array(z.string().trim().min(1).max(400)).min(1).max(15),
-  apiEndpoints: z.array(z.string().trim().min(1).max(400)).min(1).max(20),
-  scalingAndSecurity: z.array(z.string().trim().min(1).max(400)).min(1).max(15),
+  tech_stack: z.array(z.string().trim().min(1).max(120)).min(1).max(20),
+  database_overview: z.string().trim().min(10).max(2500),
+  api_flow: z.string().trim().min(10).max(2500),
+  scaling_and_security: z
+    .array(z.string().trim().min(1).max(400))
+    .max(15)
+    .optional(),
 });
 
 export const projectIdeaPayloadSchema = z.object({
   title: z.string().trim().min(2).max(160),
   pitch: z.string().trim().min(10).max(1500),
+  problem_statement: z.string().trim().min(10).max(1500),
+  target_audience: z.string().trim().min(3).max(600),
   competitive_analysis: z.array(competitorAnalysisSchema).min(1).max(8),
   differentiation: z.string().trim().min(10).max(2000),
   requirements: projectRequirementsSchema,
@@ -55,16 +55,16 @@ export const projectIdeaPayloadSchema = z.object({
   mermaid_diagram: z.string().trim().min(10).max(8000),
   difficulty: projectDifficultySchema,
   estimated_build_time: z.string().trim().min(2).max(80),
-  portfolio_impact_score: z.number().int().min(1).max(100),
+  portfolio_impact_score: z.number().int().min(1).max(10),
   is_recommended: z.boolean().default(false),
   recommendation_reason: z.string().trim().min(5).max(1000),
-  builder_prompt: z.string().trim().min(20).max(12000),
+  builder_prompt: z.string().trim().max(12000).nullable().optional(),
 });
 
 export const projectIdeationResponseSchema = z.object({
   domain: z.string().trim().min(2).max(160),
   executiveSummary: z.string().trim().min(10).max(2000),
-  ideas: z.array(projectIdeaPayloadSchema).min(1).max(5),
+  ideas: z.array(projectIdeaPayloadSchema).min(3).max(5),
 });
 
 export const customIdeaCritiqueResponseSchema = z.object({
@@ -84,10 +84,10 @@ export const projectIdeateRequestSchema = z.object({
     .trim()
     .min(2, "Enter a domain or topic (e.g., FinTech, EdTech, DevTools)")
     .max(160),
-  skillFocus: z.string().trim().max(400).optional(),
-  targetDifficulty: projectDifficultySchema.optional(),
-  timeBudget: z.string().trim().max(100).optional(),
-  count: z.number().int().min(2).max(4).optional().default(3),
+  skillLevel: projectDifficultySchema.optional(),
+  preferredTechStack: z.string().trim().max(400).optional(),
+  targetTimeline: z.string().trim().max(100).optional(),
+  count: z.number().int().min(3).max(5).optional().default(4),
 });
 
 export const projectCritiqueRequestSchema = z.object({
@@ -105,6 +105,12 @@ export const projectSaveRequestSchema = projectIdeaPayloadSchema.extend({
   domain: z.string().trim().min(2).max(160),
 });
 
+export const projectBuilderPromptRequestSchema = z.object({
+  ideaId: z.string().uuid("Invalid project idea ID").optional(),
+  domain: z.string().trim().min(2).max(160),
+  idea: projectIdeaPayloadSchema,
+});
+
 export const projectDeleteRequestSchema = z.object({
   id: z.string().uuid("Invalid project idea ID"),
 });
@@ -114,3 +120,6 @@ export type ProjectCritiqueRequest = z.infer<
   typeof projectCritiqueRequestSchema
 >;
 export type ProjectSaveRequest = z.infer<typeof projectSaveRequestSchema>;
+export type ProjectBuilderPromptRequest = z.infer<
+  typeof projectBuilderPromptRequestSchema
+>;

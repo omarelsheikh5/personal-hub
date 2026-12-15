@@ -56,7 +56,7 @@ create table if not exists public.profile (
   twitter_handle text,
   skills jsonb not null default '[]'::jsonb,
   ai_twin_persona text not null default 'first_person'
-    check (ai_twin_persona in ('first_person', 'third_person', 'assistant')),
+    check (ai_twin_persona in ('first_person', 'third_person')),
   last_synced_at timestamptz,
   updated_at timestamptz not null default now()
 );
@@ -97,7 +97,7 @@ create table if not exists public.project_ideas (
   difficulty text,
   estimated_build_time text,
   portfolio_impact_score integer
-    check (portfolio_impact_score is null or (portfolio_impact_score >= 1 and portfolio_impact_score <= 100)),
+    check (portfolio_impact_score is null or (portfolio_impact_score >= 1 and portfolio_impact_score <= 10)),
   is_recommended boolean not null default false,
   recommendation_reason text,
   builder_prompt text,

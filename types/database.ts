@@ -10,7 +10,7 @@ export type Json =
 // Domain Enums & Unions
 // -----------------------------------------------------------------------------
 
-export type AiTwinPersona = "first_person" | "third_person" | "assistant";
+export type AiTwinPersona = "first_person" | "third_person";
 
 export type AchievementPlatform =
   | "manual"
@@ -21,14 +21,14 @@ export type AchievementPlatform =
   | "other";
 
 export type AchievementCategory =
-  | "project"
-  | "certification"
-  | "award"
-  | "publication"
-  | "talk"
-  | "open_source"
-  | "milestone"
-  | "other";
+  | "Project"
+  | "Open Source"
+  | "Milestone"
+  | "Certification"
+  | "Award"
+  | "Publication"
+  | "Talk"
+  | "Other";
 
 export type ProjectDifficulty =
   | "Beginner"
@@ -59,38 +59,32 @@ export type SkillCategory = {
 
 export type CompetitorAnalysis = {
   name: string;
-  url?: string | null;
-  strengths: string[];
+  summary: string;
   weaknesses: string[];
-  marketGap: string;
+  url?: string | null;
+  strengths?: string[];
 };
 
 export type ProjectRequirements = {
-  functional: string[];
-  nonFunctional: string[];
-  targetUsers: string[];
-  coreFeatures: string[];
-  successMetrics?: string[];
-};
-
-export type ProjectTechStack = {
-  frontend: string[];
-  backend: string[];
-  database: string[];
-  aiAndInfra: string[];
+  problem_statement?: string;
+  target_audience?: string;
+  mvp_features: string[];
+  nice_to_have: string[];
+  non_functional: string[];
 };
 
 export type ProjectSystemDesign = {
-  architectureOverview: string;
-  techStack: ProjectTechStack;
-  dataModel: string[];
-  apiEndpoints: string[];
-  scalingAndSecurity: string[];
+  tech_stack: string[];
+  database_overview: string;
+  api_flow: string;
+  scaling_and_security?: string[];
 };
 
 export type ProjectIdeaPayload = {
   title: string;
   pitch: string;
+  problem_statement: string;
+  target_audience: string;
   competitive_analysis: CompetitorAnalysis[];
   differentiation: string;
   requirements: ProjectRequirements;
@@ -101,7 +95,7 @@ export type ProjectIdeaPayload = {
   portfolio_impact_score: number;
   is_recommended: boolean;
   recommendation_reason: string;
-  builder_prompt: string;
+  builder_prompt?: string | null;
 };
 
 export type ProjectIdeationResponse = {
