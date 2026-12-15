@@ -3,11 +3,13 @@ import { GoogleGenAI, type Content, type Part } from "@google/genai";
 import type { z } from "zod";
 import { getGeminiApiKey } from "@/lib/env";
 
-export const GEMINI_FLASH_MODEL = "gemini-2.5-flash" as const;
-export const GEMINI_PRO_MODEL = "gemini-2.5-pro" as const;
+export const GEMINI_FLASH_MODEL = "gemini-3.5-flash" as const;
+export const GEMINI_FLASH_LITE_MODEL = "gemini-3.5-flash-lite" as const;
+export const GEMINI_PRO_MODEL = "gemini-3.1-pro-preview" as const;
 
 export type GeminiModel =
   | typeof GEMINI_FLASH_MODEL
+  | typeof GEMINI_FLASH_LITE_MODEL
   | typeof GEMINI_PRO_MODEL
   | (string & {});
 
@@ -63,6 +65,7 @@ function isFallbackEligibleError(error: unknown): boolean {
     (error as { status?: number; code?: number }).code;
 
   if (
+    status === 404 ||
     status === 429 ||
     status === 500 ||
     status === 502 ||
@@ -73,6 +76,9 @@ function isFallbackEligibleError(error: unknown): boolean {
   }
 
   return (
+    msg.includes("404") ||
+    msg.includes("not_found") ||
+    msg.includes("no longer available") ||
     msg.includes("429") ||
     msg.includes("resource_exhausted") ||
     msg.includes("quota") ||
@@ -85,6 +91,19 @@ function isFallbackEligibleError(error: unknown): boolean {
     msg.includes("overloaded") ||
     msg.includes("deadline exceeded")
   );
+}
+
+function getFallbackModelChain(
+  requestedModel: GeminiModel,
+  fallbackToFlash: boolean
+): string[] {
+  if (!fallbackToFlash) return [requestedModel];
+  const chain = [
+    requestedModel,
+    GEMINI_FLASH_MODEL,
+    GEMINI_FLASH_LITE_MODEL,
+  ];
+  return Array.from(new Set(chain));
 }
 
 function extractJsonString(raw: string): string {
@@ -143,22 +162,29 @@ async function generateContentWithFallback(params: {
     return text;
   };
 
-  try {
-    const text = await execute(params.model);
-    return { text, modelUsed: params.model };
-  } catch (error) {
-    const canFallback =
-      params.fallbackToFlash &&
-      params.model !== GEMINI_FLASH_MODEL &&
-      isFallbackEligibleError(error);
+  const modelsToTry = getFallbackModelChain(
+    params.model,
+    params.fallbackToFlash
+  );
+  let lastError: unknown;
 
-    if (!canFallback) {
-      throw error;
+  for (let i = 0; i < modelsToTry.length; i += 1) {
+    const targetModel = modelsToTry[i]!;
+    try {
+      const text = await execute(targetModel);
+      return { text, modelUsed: targetModel };
+    } catch (error) {
+      lastError = error;
+      const hasMore = i < modelsToTry.length - 1;
+      if (!hasMore || !isFallbackEligibleError(error)) {
+        throw error;
+      }
     }
-
-    const text = await execute(GEMINI_FLASH_MODEL);
-    return { text, modelUsed: GEMINI_FLASH_MODEL };
   }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("Gemini request failed across all fallback models.");
 }
 
 /**
@@ -331,19 +357,31 @@ export function streamSseResponse(options: StreamSseOptions): Response {
       let fullText = "";
 
       try {
+        const modelsToTry = getFallbackModelChain(
+          requestedModel,
+          fallbackToFlash
+        );
         let responseStream;
-        try {
-          responseStream = await openStream(requestedModel);
-        } catch (openErr) {
-          if (
-            fallbackToFlash &&
-            requestedModel !== GEMINI_FLASH_MODEL &&
-            isFallbackEligibleError(openErr)
-          ) {
-            responseStream = await openStream(GEMINI_FLASH_MODEL);
-          } else {
-            throw openErr;
+        let lastOpenErr: unknown;
+
+        for (let i = 0; i < modelsToTry.length; i += 1) {
+          const targetModel = modelsToTry[i]!;
+          try {
+            responseStream = await openStream(targetModel);
+            break;
+          } catch (openErr) {
+            lastOpenErr = openErr;
+            const hasMore = i < modelsToTry.length - 1;
+            if (!hasMore || !isFallbackEligibleError(openErr)) {
+              throw openErr;
+            }
           }
+        }
+
+        if (!responseStream) {
+          throw lastOpenErr instanceof Error
+            ? lastOpenErr
+            : new Error("Failed to open Gemini stream.");
         }
 
         for await (const chunk of responseStream) {

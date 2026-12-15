@@ -22,7 +22,7 @@ stable
 security definer
 set search_path = public
 as $$
-  select lower(coalesce(auth.jwt() ->> 'email', '')) = lower('your-owner-email@example.com');
+  select lower(coalesce(auth.jwt() ->> 'email', '')) = lower('omar15555355@gmail.com');
 $$;
 
 grant execute on function public.is_owner() to anon, authenticated;
@@ -173,8 +173,22 @@ create index if not exists idx_study_messages_session_created
   on public.study_messages (session_id, created_at asc);
 
 -- -----------------------------------------------------------------------------
--- 5. Row Level Security (RLS)
+-- 5. Table Grants & Row Level Security (RLS)
 -- -----------------------------------------------------------------------------
+-- Newer Supabase projects require explicit table grants in addition to RLS.
+grant usage on schema public to anon, authenticated, service_role;
+
+grant select on public.profile, public.achievements to anon;
+
+grant select, insert, update, delete on
+  public.profile,
+  public.achievements,
+  public.project_ideas,
+  public.study_sessions,
+  public.study_flashcards,
+  public.study_messages
+to authenticated, service_role;
+
 alter table public.profile enable row level security;
 alter table public.achievements enable row level security;
 alter table public.project_ideas enable row level security;
