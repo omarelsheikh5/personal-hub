@@ -22,7 +22,7 @@ stable
 security definer
 set search_path = public
 as $$
-  select lower(coalesce(auth.jwt() ->> 'email', '')) = lower('omar15555355@gmail.com');
+  select lower(coalesce(auth.jwt() ->> 'email', '')) = lower('your-owner-email@example.com');
 $$;
 
 grant execute on function public.is_owner() to anon, authenticated;
